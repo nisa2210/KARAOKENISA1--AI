@@ -1,0 +1,142 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  username      String   @unique
+  password      String
+  displayName   String?
+  avatar        String?
+  bio           String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  recordings    Recording[]
+  favorites     Favorite[]
+  achievements  UserAchievement[]
+  stats         UserStats?
+  
+  @@map("users")
+}
+
+model Song {
+  id            String   @id @default(uuid())
+  title         String
+  artist        String
+  album         String?
+  duration      Int      // in seconds
+  genre         String?
+  language      String   @default("es")
+  difficulty    Int      @default(1) // 1-5
+  originalAudio String   // URL o path
+  vocalTrack    String?  // URL después de separación
+  instrumentalTrack String? // URL después de separación
+  lyrics        Json?    // Letras sincronizadas
+  coverImage    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  recordings    Recording[]
+  favorites     Favorite[]
+  
+  @@map("songs")
+  @@index([title, artist])
+  @@index([genre])
+}
+
+model Recording {
+  id            String   @id @default(uuid())
+  userId        String
+  songId        String
+  audioUrl      String
+  duration      Int
+  score         Float    // 0-100
+  accuracy      Float    // 0-100
+  pitchAccuracy Float    // 0-100
+  rhythmScore   Float    // 0-100
+  createdAt     DateTime @default(now())
+  
+  // Relations
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  song          Song     @relation(fields: [songId], references: [id], onDelete: Cascade)
+  
+  @@map("recordings")
+  @@index([userId])
+  @@index([songId])
+  @@index([score])
+}
+
+model Favorite {
+  id        String   @id @default(uuid())
+  userId    String
+  songId    String
+  createdAt DateTime @default(now())
+  
+  // Relations
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  song      Song     @relation(fields: [songId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, songId])
+  @@map("favorites")
+  @@index([userId])
+}
+
+model Achievement {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String
+  icon        String
+  requirement String   // JSON con los requisitos
+  points      Int      @default(10)
+  createdAt   DateTime @default(now())
+  
+  // Relations
+  users       UserAchievement[]
+  
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String   @id @default(uuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+  
+  // Relations
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+  @@index([userId])
+}
+
+model UserStats {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  totalSongs        Int      @default(0)
+  totalRecordings   Int      @default(0)
+  averageScore      Float    @default(0)
+  bestScore         Float    @default(0)
+  totalPoints       Int      @default(0)
+  level             Int      @default(1)
+  streak            Int      @default(0) // días consecutivos
+  lastActive        DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  // Relations
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("user_stats")
+}
